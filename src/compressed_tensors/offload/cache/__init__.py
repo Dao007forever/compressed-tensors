@@ -11,4 +11,5 @@ from .disk_utils import disk_load_context
 from .dist_cpu import DistributedCPUCache
 from .dist_device import DistributedDeviceCache
 from .dist_disk import DistributedDiskCache
+from .passthrough import PassthroughCache
 from .utils import catch_cpu_mem_error

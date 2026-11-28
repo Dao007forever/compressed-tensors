@@ -14,6 +14,7 @@ def offload_module(
     module: torch.nn.Module,
     onload_device: torch.device | str,
     offload_device: torch.device | str,
+    cache_cls: type[OffloadCache] | None = None,
     **kwargs,
 ):
     """
@@ -28,6 +29,8 @@ def offload_module(
     :param module: module to offload
     :param onload_device: device used to onload parameters and buffers
     :param offload_device: device used to offload parameters and buffers
+    :param cache_cls: cache class to offload with. Defaults to the class which
+        implements offloading to `offload_device`, see `OffloadCache.cls_from_device`
     :param \\**kwargs: keyword arguments for cache constructor
     """
     if isinstance(module._parameters, OffloadCache):
@@ -36,7 +39,8 @@ def offload_module(
             "Please call `remove_module_offload` first."
         )
 
-    cache_cls = OffloadCache.cls_from_device(offload_device)
+    if cache_cls is None:
+        cache_cls = OffloadCache.cls_from_device(offload_device)
     module._parameters = cache_cls.from_mapping(
         module._parameters, onload_device, offload_device, **kwargs
     )
