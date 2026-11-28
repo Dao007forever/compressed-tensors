@@ -210,8 +210,10 @@ def get_cache_init_kwargs(
     :param module: module to extract cache initialization kwargs from
     :param default: default kwargs to use as a base (can include
                     onload_device, offload_device, etc.)
-    :return: dict of kwargs for offload_module or cache constructor, including
-             onload_device, offload_device, and any additional cache-specific kwargs
+    :return: dict of kwargs for offload_module, including onload_device,
+             offload_device, any additional cache-specific kwargs and, for an
+             offloaded module, `cache_cls`: its cache class, which `offload_module`
+             uses instead of the class chosen from the device
 
     """
     kwargs = default.copy() if default is not None else {}
@@ -221,6 +223,8 @@ def get_cache_init_kwargs(
     )
     if hasattr(module._parameters, "offload_dir"):
         kwargs["offload_dir"] = module._parameters.offload_dir
+    if isinstance(module._parameters, OffloadCache):
+        kwargs["cache_cls"] = type(module._parameters)
     return kwargs
 
 
