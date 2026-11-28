@@ -23,10 +23,11 @@ class PassthroughCache(OffloadCache):
 
     Assigning a tensor with the size, dtype and device of the current one copies it
     in place, as with other caches; any other tensor, including any meta tensor,
-    replaces the current one. Since nothing is offloaded, `offload_device` is the
-    `onload_device`, and the owner must put tensors on the device the module runs on.
-    The cache class is kept when modules are offloaded again from
-    `get_cache_init_kwargs`.
+    replaces the current one. The owner must put tensors on the device the module runs
+    on. Since nothing is offloaded, `offload_device` is where the module's tensors are,
+    so tensors created for the module (such as quantization parameters) are placed
+    with them, e.g. on meta until the owner materializes the module. The cache class is
+    kept when modules are offloaded again from `get_cache_init_kwargs`.
     """
 
     def __init__(
@@ -39,6 +40,9 @@ class PassthroughCache(OffloadCache):
 
     @property
     def offload_device(self) -> "DeviceLikeType":
+        for tensor in self.offloaded_values.values():
+            if tensor is not None:
+                return tensor.device
         return self.onload_device
 
     def onload(self, offloaded: torch.Tensor | None) -> torch.Tensor | None:

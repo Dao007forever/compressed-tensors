@@ -11,6 +11,10 @@ from compressed_tensors.offload.module import (
     subgraph_offload_modules,
     subgraph_onload_modules,
 )
+from compressed_tensors.quantization import QuantizationArgs, QuantizationScheme
+from compressed_tensors.quantization.lifecycle.initialize import (
+    initialize_module_for_quantization,
+)
 from tests.test_offload.conftest import torchrun
 from tests.testing_utils import requires_gpu
 
@@ -30,11 +34,30 @@ def test_tensors_stay_where_assigned():
 
 
 @pytest.mark.unit
-def test_offload_device_is_onload_device():
+def test_offload_device_is_where_tensors_are():
     cache = PassthroughCache("cpu", offload_device="disk")
     assert cache.offload_device == "cpu"
     cache.onload_device = DEVICE
     assert cache.offload_device == DEVICE
+    cache["weight"] = torch.empty(4, device="meta")
+    assert cache.offload_device == torch.device("meta")
+    cache["weight"] = torch.ones(4, device="cpu")
+    assert cache.offload_device == torch.device("cpu")
+
+
+@pytest.mark.unit
+def test_qparams_follow_meta_weights():
+    """Quantization parameters of a module whose weights are on meta are created on
+    meta too, so that a model with many such modules allocates none of them."""
+    linear = _meta_model()[0]
+    offload_module(linear, DEVICE, DEVICE, cache_cls=PassthroughCache)
+    scheme = QuantizationScheme(
+        targets=["Linear"],
+        weights=QuantizationArgs(num_bits=4, strategy="group", group_size=4),
+    )
+    initialize_module_for_quantization(linear, scheme)
+    assert linear.weight_scale.is_meta
+    assert linear.weight_zero_point.is_meta
 
 
 @pytest.mark.unit
